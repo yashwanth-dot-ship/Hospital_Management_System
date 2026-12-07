@@ -8,9 +8,11 @@ import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, request, url_for, session
 from mysql.connector import Error
 from database import get_db_connection
+from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,6 +33,20 @@ MONEY_QUANT = Decimal("0.01")
 PHONE_PATTERN = re.compile(r"^[0-9+\-\s()]{7,15}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production"
+)
+@app.before_request
+def require_login():
+    allowed_endpoints = {"login", "static"}
+
+    if request.endpoint in allowed_endpoints:
+        return None
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
 
 def format_date_value(value, with_time=False):
     """Format a MySQL DATE or DATETIME value into a readable string."""
@@ -719,7 +735,57 @@ def validate_bill_form(form, cursor):
     }
     return cleaned, errors
 
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        selected_role = request.form.get("role", "").strip().lower()
 
+        connection = get_db_connection()
+        if connection is None:
+            flash("Database connection failed.", "error")
+            return render_template("login.html")
+
+        cursor = None
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT user_id, username, password_hash, role "
+                "FROM users WHERE username = %s",
+                (username,)
+            )
+            user = cursor.fetchone()
+
+            if (
+                user
+                and check_password_hash(user["password_hash"], password)
+                and user["role"] == selected_role
+            ):
+                session.clear()
+                session["user_id"] = user["user_id"]
+                session["username"] = user["username"]
+                session["role"] = user["role"]
+                return redirect(url_for("home"))
+
+            flash("Invalid username, password, or role.", "error")
+
+        except Error:
+            logger.exception("Login database error.")
+            flash("Login failed. Please try again.", "error")
+
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection.is_connected():
+                connection.close()
+
+    return render_template("login.html")
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("You have been logged out successfully.", "success")
+    return redirect(url_for("login"))
 @app.route("/")
 def home():
     """Render the main dashboard using live statistics and recent appointments from MySQL."""
