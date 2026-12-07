@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Management System — Doctors{% endblock %}
+{% block page_title %}Doctors Management{% endblock %}
+{% block page_subtitle %}Register, search, and update doctor records and departments{% endblock %}
+
+{% block content %}
+{% set is_editing = edit_doctor is not none %}
+{% set values = form_data if form_data is not none else (edit_doctor if edit_doctor is not none else {}) %}
+
+<!-- Doctor Registration / Edit Form Panel -->
+<section class="panel" aria-labelledby="doctor-form-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="doctor-form-heading" class="panel-title">
+                {% if is_editing %}
+                    Edit Doctor #{{ edit_doctor.doctor_id }}
+                {% else %}
+                    Register New Doctor
+                {% endif %}
+            </h2>
+            <p class="panel-subtitle">
+                {% if is_editing %}
+                    Update doctor details and assigned department in the <code>doctor</code> table.
+                {% else %}
+                    Add a new doctor record linked to a department from <code>department</code>.
+                {% endif %}
+            </p>
+        </div>
+        {% if is_editing %}
+        <a href="{{ url_for('doctors') }}" class="btn-secondary">Cancel Edit</a>
+        {% endif %}
+    </div>
+
+    <div class="panel-body">
+        {% if form_errors %}
+        <div class="alert-error form-alert" role="alert">
+            <strong>Please fix the following errors:</strong>
+            <ul class="error-list">
+                {% for err in form_errors %}
+                <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div id="doctor-form-client-error" class="alert-error form-alert" role="alert" hidden></div>
+
+        <form
+            id="doctor-form"
+            method="POST"
+            action="{{ url_for('edit_doctor', doctor_id=edit_doctor.doctor_id) if is_editing else url_for('add_doctor') }}"
+            class="patient-form"
+            novalidate
+        >
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="doctor_name">Doctor Name <span class="required">*</span></label>
+                    <input
+                        id="doctor_name"
+                        name="doctor_name"
+                        type="text"
+                        maxlength="100"
+                        required
+                        placeholder="e.g., Dr. Priya Nair"
+                        value="{{ values.get('doctor_name', '') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="specialty">Specialty <span class="required">*</span></label>
+                    <input
+                        id="specialty"
+                        name="specialty"
+                        type="text"
+                        maxlength="100"
+                        required
+                        placeholder="e.g., Cardiology"
+                        value="{{ values.get('specialty', '') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="dept_id">Department <span class="required">*</span></label>
+                    {% set selected_dept = (values.get('dept_id', '') or '') | string %}
+                    <select id="dept_id" name="dept_id" required>
+                        <option value="">Select Department</option>
+                        {% for dept in departments %}
+                        <option
+                            value="{{ dept.dept_id }}"
+                            {{ 'selected' if selected_dept == (dept.dept_id | string) else '' }}
+                        >
+                            {{ dept.dept_name }}{% if dept.location %} ({{ dept.location }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="doctor_phone">Phone Number <span class="required">*</span></label>
+                    <input
+                        id="doctor_phone"
+                        name="phone"
+                        type="tel"
+                        maxlength="15"
+                        required
+                        placeholder="e.g., 9876543210"
+                        value="{{ values.get('phone', '') }}"
+                    />
+                </div>
+
+                <div class="form-group form-group-wide">
+                    <label for="doctor_email">Email Address</label>
+                    <input
+                        id="doctor_email"
+                        name="email"
+                        type="email"
+                        maxlength="100"
+                        placeholder="e.g., doctor@hospital.com"
+                        value="{{ values.get('email', '') or '' }}"
+                    />
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    {{ 'Update Doctor' if is_editing else 'Register Doctor' }}
+                </button>
+                {% if is_editing %}
+                <a href="{{ url_for('doctors') }}" class="btn-secondary">Cancel</a>
+                {% else %}
+                <button type="reset" class="btn-secondary">Clear Form</button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Doctors Directory & Search Panel -->
+<section class="panel" aria-labelledby="doctors-list-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="doctors-list-heading" class="panel-title">All Doctors</h2>
+            <p class="panel-subtitle">
+                Joined across <code>doctor</code> and <code>department</code> — search by doctor name or specialty
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('doctors') }}" class="panel-controls">
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                    id="doctor-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search by name or specialty..."
+                    value="{{ search_query }}"
+                    aria-label="Search doctors by name or specialty"
+                />
+            </div>
+            <button type="submit" class="btn-primary btn-sm">Search</button>
+            {% if search_query %}
+            <a href="{{ url_for('doctors') }}" class="btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="table-meta-bar">
+        <span id="doctor-visible-count" class="visible-count">
+            Showing {{ doctors_list | length }} of {{ doctors_list | length }} doctors
+            {% if search_query %}matching "{{ search_query }}"{% endif %}
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Doctor Name</th>
+                    <th scope="col">Specialty</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if doctors_list %}
+                    {% for d in doctors_list %}
+                    <tr
+                        class="doctor-row"
+                        data-search="{{ (d.doctor_name ~ ' ' ~ d.specialty) | lower }}"
+                    >
+                        <td class="cell-id">#{{ d.doctor_id }}</td>
+                        <td class="cell-primary">{{ d.doctor_name }}</td>
+                        <td>
+                            <span class="status-badge badge-scheduled">{{ d.specialty }}</span>
+                        </td>
+                        <td>
+                            <div class="doctor-cell">
+                                <span class="cell-primary">{{ d.dept_name or 'Unassigned' }}</span>
+                                {% if d.location %}
+                                <span class="cell-secondary">{{ d.location }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>{{ d.phone }}</td>
+                        <td>{{ d.email or '—' }}</td>
+                        <td class="cell-actions">
+                            <a
+                                href="{{ url_for('doctors', edit=d.doctor_id, q=search_query if search_query else None) }}"
+                                class="action-btn action-edit"
+                            >
+                                Edit
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="no-doctor-filter-results" hidden>
+                        <td colspan="7" class="empty-state">
+                            No doctors match your search filter.
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="empty-state">
+                            {% if search_query %}
+                                No doctors found matching "{{ search_query }}".
+                            {% else %}
+                                No doctor records found in the database.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

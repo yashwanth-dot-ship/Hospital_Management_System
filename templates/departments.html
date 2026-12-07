@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Management System — Departments{% endblock %}
+{% block page_title %}Departments Management{% endblock %}
+{% block page_subtitle %}Manage hospital departments, locations, and assigned doctor counts{% endblock %}
+
+{% block content %}
+{% set is_editing = edit_department is not none %}
+{% set values = form_data if form_data is not none else (edit_department if edit_department is not none else {}) %}
+
+<!-- Add / Edit Department Form Panel -->
+<section class="panel" aria-labelledby="department-form-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="department-form-heading" class="panel-title">
+                {% if is_editing %}
+                    Edit Department #{{ edit_department.dept_id }}
+                {% else %}
+                    Add New Department
+                {% endif %}
+            </h2>
+            <p class="panel-subtitle">
+                {% if is_editing %}
+                    Update department name or location in the <code>department</code> table.
+                {% else %}
+                    Create a unique department record in the <code>department</code> table.
+                {% endif %}
+            </p>
+        </div>
+        {% if is_editing %}
+        <a href="{{ url_for('departments') }}" class="btn-secondary">Cancel Edit</a>
+        {% endif %}
+    </div>
+
+    <div class="panel-body">
+        {% if form_errors %}
+        <div class="alert-error form-alert" role="alert">
+            <strong>Please fix the following errors:</strong>
+            <ul class="error-list">
+                {% for err in form_errors %}
+                <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div id="department-form-client-error" class="alert-error form-alert" role="alert" hidden></div>
+
+        <form
+            id="department-form"
+            method="POST"
+            action="{{ url_for('edit_department', dept_id=edit_department.dept_id) if is_editing else url_for('add_department') }}"
+            class="patient-form"
+            novalidate
+        >
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="dept_name">Department Name <span class="required">*</span></label>
+                    <input
+                        id="dept_name"
+                        name="dept_name"
+                        type="text"
+                        maxlength="100"
+                        required
+                        placeholder="e.g., Cardiology"
+                        value="{{ values.get('dept_name', '') }}"
+                    />
+                </div>
+
+                <div class="form-group form-group-wide">
+                    <label for="location">Location <span class="required">*</span></label>
+                    <input
+                        id="location"
+                        name="location"
+                        type="text"
+                        maxlength="100"
+                        required
+                        placeholder="e.g., Building A, 2nd Floor"
+                        value="{{ values.get('location', '') }}"
+                    />
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    {{ 'Update Department' if is_editing else 'Add Department' }}
+                </button>
+                {% if is_editing %}
+                <a href="{{ url_for('departments') }}" class="btn-secondary">Cancel</a>
+                {% else %}
+                <button type="reset" class="btn-secondary">Clear Form</button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Departments Directory & Search Panel -->
+<section class="panel" aria-labelledby="departments-list-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="departments-list-heading" class="panel-title">All Departments</h2>
+            <p class="panel-subtitle">
+                Joined with <code>doctor</code> using <code>LEFT JOIN</code> — search by department name or location
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('departments') }}" class="panel-controls">
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                    id="department-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search by name or location..."
+                    value="{{ search_query }}"
+                    aria-label="Search departments by name or location"
+                />
+            </div>
+            <button type="submit" class="btn-primary btn-sm">Search</button>
+            {% if search_query %}
+            <a href="{{ url_for('departments') }}" class="btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="table-meta-bar">
+        <span id="department-visible-count" class="visible-count">
+            Showing {{ departments_list | length }} of {{ departments_list | length }} departments
+            {% if search_query %}matching "{{ search_query }}"{% endif %}
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Department Name</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Doctors Count</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if departments_list %}
+                    {% for dept in departments_list %}
+                    <tr
+                        class="department-row"
+                        data-search="{{ (dept.dept_name ~ ' ' ~ (dept.location or '')) | lower }}"
+                    >
+                        <td class="cell-id">#{{ dept.dept_id }}</td>
+                        <td class="cell-primary">{{ dept.dept_name }}</td>
+                        <td>{{ dept.location or '—' }}</td>
+                        <td>
+                            <span class="status-badge {{ 'badge-scheduled' if dept.doctor_count > 0 else 'badge-neutral' }}">
+                                {{ dept.doctor_count }} {{ 'Doctor' if dept.doctor_count == 1 else 'Doctors' }}
+                            </span>
+                        </td>
+                        <td class="cell-actions">
+                            <a
+                                href="{{ url_for('departments', edit=dept.dept_id, q=search_query if search_query else None) }}"
+                                class="action-btn action-edit"
+                            >
+                                Edit
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="no-department-filter-results" hidden>
+                        <td colspan="5" class="empty-state">
+                            No departments match your search filter.
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-state">
+                            {% if search_query %}
+                                No departments found matching "{{ search_query }}".
+                            {% else %}
+                                No department records found in the database.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

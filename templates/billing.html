@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Management System — Billing{% endblock %}
+{% block page_title %}Billing Management{% endblock %}
+{% block page_subtitle %}Generate patient bills, calculate totals, and record payments{% endblock %}
+
+{% block content %}
+{% set is_editing = edit_bill is not none %}
+{% set values = form_data if form_data is not none else (edit_bill if edit_bill is not none else {}) %}
+
+<!-- Create / Edit Bill Form Panel -->
+<section class="panel" aria-labelledby="bill-form-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="bill-form-heading" class="panel-title">
+                {% if is_editing %}
+                    Edit Bill #{{ edit_bill.bill_id }}
+                {% else %}
+                    Create New Bill
+                {% endif %}
+            </h2>
+            <p class="panel-subtitle">
+                <code>total_amount</code> and <code>payment_status</code> are calculated automatically from fees and payments.
+            </p>
+        </div>
+        {% if is_editing %}
+        <a href="{{ url_for('billing') }}" class="btn-secondary">Cancel Edit</a>
+        {% endif %}
+    </div>
+
+    <div class="panel-body">
+        {% if form_errors %}
+        <div class="alert-error form-alert" role="alert">
+            <strong>Please fix the following errors:</strong>
+            <ul class="error-list">
+                {% for err in form_errors %}
+                <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div id="bill-form-client-error" class="alert-error form-alert" role="alert" hidden></div>
+
+        <form
+            id="bill-form"
+            method="POST"
+            action="{{ url_for('edit_bill', bill_id=edit_bill.bill_id) if is_editing else url_for('add_bill') }}"
+            class="patient-form"
+            novalidate
+        >
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="bill_patient_id">Patient <span class="required">*</span></label>
+                    {% set selected_patient = (values.get('patient_id', '') or '') | string %}
+                    <select id="bill_patient_id" name="patient_id" required>
+                        <option value="">Select Patient</option>
+                        {% for p in patients_dropdown %}
+                        <option
+                            value="{{ p.patient_id }}"
+                            {{ 'selected' if selected_patient == (p.patient_id | string) else '' }}
+                        >
+                            {{ p.patient_name }} ({{ p.phone }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="bill_date">Bill Date <span class="required">*</span></label>
+                    <input
+                        id="bill_date"
+                        name="bill_date"
+                        type="date"
+                        required
+                        value="{{ values.get('bill_date', today_iso) }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="consultation_fee">Consultation Fee <span class="required">*</span></label>
+                    <input
+                        id="consultation_fee"
+                        name="consultation_fee"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        placeholder="0.00"
+                        value="{{ values.get('consultation_fee', '0.00') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="service_charge">Service Charge <span class="required">*</span></label>
+                    <input
+                        id="service_charge"
+                        name="service_charge"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        placeholder="0.00"
+                        value="{{ values.get('service_charge', '0.00') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="amount_paid">Amount Paid</label>
+                    <input
+                        id="amount_paid"
+                        name="amount_paid"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value="{{ values.get('amount_paid', '0.00') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label>Auto-Calculated Summary</label>
+                    <div class="calc-summary">
+                        <span>Total: <strong id="calc-total-preview">0.00</strong></span>
+                        <span>Balance: <strong id="calc-balance-preview">0.00</strong></span>
+                        <span id="calc-status-preview" class="status-badge badge-cancelled">Pending</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    {{ 'Update Bill' if is_editing else 'Create Bill' }}
+                </button>
+                {% if is_editing %}
+                <a href="{{ url_for('billing') }}" class="btn-secondary">Cancel</a>
+                {% else %}
+                <button type="reset" class="btn-secondary">Clear Form</button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Bills Directory, Search, Filter & Payments Panel -->
+<section class="panel" aria-labelledby="bills-list-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="bills-list-heading" class="panel-title">All Patient Bills</h2>
+            <p class="panel-subtitle">
+                Joined across <code>bill</code> and <code>patient</code> — search by patient name or bill ID
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('billing') }}" class="panel-controls">
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                    id="bill-manage-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search patient or bill ID..."
+                    value="{{ search_query }}"
+                    aria-label="Search bills by patient name or bill ID"
+                />
+            </div>
+
+            <select
+                id="bill-manage-status"
+                name="status"
+                class="filter-select"
+                aria-label="Filter bills by payment status"
+            >
+                <option value="all" {{ 'selected' if status_filter == 'all' else '' }}>All Statuses</option>
+                <option value="Pending" {{ 'selected' if status_filter == 'Pending' else '' }}>Pending</option>
+                <option value="Partial" {{ 'selected' if status_filter == 'Partial' else '' }}>Partial</option>
+                <option value="Paid" {{ 'selected' if status_filter == 'Paid' else '' }}>Paid</option>
+            </select>
+
+            <button type="submit" class="btn-primary btn-sm">Filter</button>
+            {% if search_query or status_filter != 'all' %}
+            <a href="{{ url_for('billing') }}" class="btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div id="billing-inline-error" class="alert-error inline-panel-alert" role="alert" hidden></div>
+
+    <div class="table-meta-bar">
+        <span id="bill-manage-visible-count" class="visible-count">
+            Showing {{ bills_list | length }} of {{ bills_list | length }} bills
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">Bill ID</th>
+                    <th scope="col">Patient Name</th>
+                    <th scope="col">Bill Date</th>
+                    <th scope="col">Consultation</th>
+                    <th scope="col">Service</th>
+                    <th scope="col">Total</th>
+                    <th scope="col">Paid</th>
+                    <th scope="col">Balance</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Record Payment / Edit</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if bills_list %}
+                    {% for b in bills_list %}
+                    <tr
+                        class="bill-manage-row"
+                        data-search="{{ (b.patient_name ~ ' ' ~ b.bill_id ~ ' #' ~ b.bill_id) | lower }}"
+                        data-status="{{ b.payment_status }}"
+                    >
+                        <td class="cell-id">#{{ b.bill_id }}</td>
+                        <td class="cell-primary">
+                            <a href="{{ url_for('patient_detail', patient_id=b.patient_id) }}" class="table-link">
+                                {{ b.patient_name }}
+                            </a>
+                        </td>
+                        <td>{{ b.formatted_bill_date }}</td>
+                        <td>{{ b.consultation_fee_str }}</td>
+                        <td>{{ b.service_charge_str }}</td>
+                        <td class="cell-primary">{{ b.total_amount_str }}</td>
+                        <td>{{ b.amount_paid_str }}</td>
+                        <td class="cell-primary">{{ b.balance_str }}</td>
+                        <td>
+                            <span class="status-badge {{ 'badge-completed' if b.payment_status == 'Paid' else ('badge-partial' if b.payment_status == 'Partial' else 'badge-cancelled') }}">
+                                {{ b.payment_status }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="billing-row-actions">
+                                {% if b.balance_num > 0 %}
+                                <form
+                                    method="POST"
+                                    action="{{ url_for('record_payment', bill_id=b.bill_id) }}"
+                                    class="inline-status-form inline-payment-form"
+                                    data-balance="{{ b.balance_str }}"
+                                    data-bill-id="{{ b.bill_id }}"
+                                    novalidate
+                                >
+                                    <input type="hidden" name="q" value="{{ search_query }}" />
+                                    <input type="hidden" name="status_filter" value="{{ status_filter }}" />
+                                    <input
+                                        type="number"
+                                        name="payment_amount"
+                                        step="0.01"
+                                        min="0.01"
+                                        max="{{ b.balance_str }}"
+                                        placeholder="Pay amount"
+                                        class="payment-input-sm"
+                                        aria-label="Payment amount for bill {{ b.bill_id }}"
+                                        required
+                                    />
+                                    <button type="submit" class="action-btn action-view">Pay</button>
+                                </form>
+                                {% endif %}
+                                <a
+                                    href="{{ url_for('billing', edit=b.bill_id, q=search_query if search_query else None, status=status_filter if status_filter != 'all' else None) }}"
+                                    class="action-btn action-edit"
+                                >
+                                    Edit
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="no-bill-manage-results" hidden>
+                        <td colspan="10" class="empty-state">
+                            No bills match your current search or payment status filter.
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="10" class="empty-state">
+                            {% if search_query or status_filter != 'all' %}
+                                No bills found matching your filter criteria.
+                            {% else %}
+                                No billing records found in the database.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

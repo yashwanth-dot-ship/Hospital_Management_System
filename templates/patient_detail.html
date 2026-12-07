@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Patient #{{ patient.patient_id }} — Hospital Management System{% endblock %}
+{% block page_title %}Patient Profile{% endblock %}
+{% block page_subtitle %}Detailed record for {{ patient.patient_name }}{% endblock %}
+
+{% block content %}
+<div class="page-actions">
+    <a href="{{ url_for('patients') }}" class="btn-secondary">&larr; Back to Patients</a>
+    <a href="{{ url_for('patients', edit=patient.patient_id) }}" class="btn-primary btn-sm">Edit Patient Details</a>
+</div>
+
+<!-- Patient Information Card -->
+<section class="panel" aria-labelledby="profile-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="profile-heading" class="panel-title">{{ patient.patient_name }}</h2>
+            <p class="panel-subtitle">Patient ID #{{ patient.patient_id }}</p>
+        </div>
+        <span class="status-badge badge-scheduled">{{ patient.gender }}</span>
+    </div>
+
+    <div class="panel-body">
+        <dl class="detail-grid">
+            <div class="detail-item">
+                <dt>Patient ID</dt>
+                <dd>#{{ patient.patient_id }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Full Name</dt>
+                <dd>{{ patient.patient_name }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Date of Birth</dt>
+                <dd>
+                    {{ patient.formatted_dob }}
+                    {% if patient.age is not none %}
+                        <span class="cell-secondary">({{ patient.age }} yrs)</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div class="detail-item">
+                <dt>Gender</dt>
+                <dd>{{ patient.gender }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Phone Number</dt>
+                <dd>{{ patient.phone }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Email Address</dt>
+                <dd>{{ patient.email or 'Not provided' }}</dd>
+            </div>
+            <div class="detail-item detail-item-wide">
+                <dt>Address</dt>
+                <dd>{{ patient.address or 'Not provided' }}</dd>
+            </div>
+        </dl>
+    </div>
+</section>
+
+<!-- Related Appointments -->
+<section class="panel" aria-labelledby="patient-appts-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="patient-appts-heading" class="panel-title">Appointments History</h2>
+            <p class="panel-subtitle">Linked records from <code>appointment</code> and <code>doctor</code></p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Doctor</th>
+                    <th scope="col">Date &amp; Time</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if appointments %}
+                    {% for appt in appointments %}
+                    <tr>
+                        <td class="cell-id">#{{ appt.appointment_id }}</td>
+                        <td>
+                            <div class="doctor-cell">
+                                <span class="cell-primary">{{ appt.doctor_name }}</span>
+                                {% if appt.specialty %}
+                                <span class="cell-secondary">{{ appt.specialty }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>{{ appt.formatted_date }}</td>
+                        <td>{{ appt.reason or 'General Consultation' }}</td>
+                        <td>
+                            <span class="status-badge badge-{{ (appt.status or 'scheduled') | lower }}">
+                                {{ appt.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-state">No appointments recorded for this patient.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Related Admissions & Billing Grid -->
+<div class="two-col-grid">
+    <section class="panel" aria-labelledby="patient-admissions-heading">
+        <div class="panel-header">
+            <div>
+                <h2 id="patient-admissions-heading" class="panel-title">Admissions</h2>
+                <p class="panel-subtitle">Ward &amp; bed history from <code>admission</code></p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table data-table-compact">
+                <thead>
+                    <tr>
+                        <th scope="col">Ward / Bed</th>
+                        <th scope="col">Admit Date</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if admissions %}
+                        {% for adm in admissions %}
+                        <tr>
+                            <td>{{ adm.ward }} ({{ adm.bed_number }})</td>
+                            <td>{{ adm.formatted_admit_date }}</td>
+                            <td>
+                                <span class="status-badge {{ 'badge-scheduled' if adm.status == 'Admitted' else 'badge-completed' }}">
+                                    {{ adm.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="3" class="empty-state">No admissions recorded.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="patient-bills-heading">
+        <div class="panel-header">
+            <div>
+                <h2 id="patient-bills-heading" class="panel-title">Billing Summary</h2>
+                <p class="panel-subtitle">Invoices from <code>bill</code></p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table data-table-compact">
+                <thead>
+                    <tr>
+                        <th scope="col">Bill Date</th>
+                        <th scope="col">Total</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if bills %}
+                        {% for b in bills %}
+                        <tr>
+                            <td>{{ b.formatted_bill_date }}</td>
+                            <td class="cell-primary">{{ b.total_amount }}</td>
+                            <td>
+                                <span class="status-badge {{ 'badge-completed' if b.payment_status == 'Paid' else ('badge-scheduled' if b.payment_status == 'Partial' else 'badge-cancelled') }}">
+                                    {{ b.payment_status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="3" class="empty-state">No bills recorded.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

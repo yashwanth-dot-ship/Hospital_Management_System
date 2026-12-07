@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Management System — Admissions{% endblock %}
+{% block page_title %}Admissions Management{% endblock %}
+{% block page_subtitle %}Admit patients, manage ward beds, and record discharge dates{% endblock %}
+
+{% block content %}
+{% set values = form_data if form_data is not none else {} %}
+{% set selected_status = values.get('status', 'Admitted') or 'Admitted' %}
+
+<!-- Admit New Patient Form Panel -->
+<section class="panel" aria-labelledby="admission-form-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="admission-form-heading" class="panel-title">Admit New Patient</h2>
+            <p class="panel-subtitle">
+                Record a new admission in the <code>admission</code> table (<code>discharge_date</code> stays NULL while Admitted)
+            </p>
+        </div>
+        <span class="status-badge badge-scheduled">Default: Admitted</span>
+    </div>
+
+    <div class="panel-body">
+        {% if form_errors %}
+        <div class="alert-error form-alert" role="alert">
+            <strong>Please fix the following errors:</strong>
+            <ul class="error-list">
+                {% for err in form_errors %}
+                <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div id="admission-form-client-error" class="alert-error form-alert" role="alert" hidden></div>
+
+        <form
+            id="admission-form"
+            method="POST"
+            action="{{ url_for('add_admission') }}"
+            class="patient-form"
+            novalidate
+        >
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="adm_patient_id">Patient <span class="required">*</span></label>
+                    {% set selected_patient = (values.get('patient_id', '') or '') | string %}
+                    <select id="adm_patient_id" name="patient_id" required>
+                        <option value="">Select Patient</option>
+                        {% for p in patients_dropdown %}
+                        <option
+                            value="{{ p.patient_id }}"
+                            {{ 'selected' if selected_patient == (p.patient_id | string) else '' }}
+                        >
+                            {{ p.patient_name }} ({{ p.phone }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="ward">Ward <span class="required">*</span></label>
+                    <input
+                        id="ward"
+                        name="ward"
+                        type="text"
+                        maxlength="100"
+                        required
+                        placeholder="e.g., ICU, General Ward A"
+                        value="{{ values.get('ward', '') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="bed_number">Bed Number <span class="required">*</span></label>
+                    <input
+                        id="bed_number"
+                        name="bed_number"
+                        type="text"
+                        maxlength="20"
+                        required
+                        placeholder="e.g., B-104"
+                        value="{{ values.get('bed_number', '') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="admit_date">Admission Date <span class="required">*</span></label>
+                    <input
+                        id="admit_date"
+                        name="admit_date"
+                        type="date"
+                        required
+                        value="{{ values.get('admit_date', today_iso) }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="adm_status">Status <span class="required">*</span></label>
+                    <select id="adm_status" name="status" required>
+                        <option value="Admitted" {{ 'selected' if selected_status == 'Admitted' else '' }}>Admitted</option>
+                        <option value="Discharged" {{ 'selected' if selected_status == 'Discharged' else '' }}>Discharged</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="discharge_date">
+                        Discharge Date <span id="discharge-required-mark" class="required" {{ 'hidden' if selected_status == 'Admitted' else '' }}>*</span>
+                    </label>
+                    <input
+                        id="discharge_date"
+                        name="discharge_date"
+                        type="date"
+                        value="{{ '' if selected_status == 'Admitted' else values.get('discharge_date', '') }}"
+                        {{ 'disabled' if selected_status == 'Admitted' else 'required' }}
+                    />
+                    <small id="discharge-hint" class="field-hint">
+                        {{ 'Cleared automatically while status is Admitted.' if selected_status == 'Admitted' else 'Required when status is Discharged (on or after Admit Date).' }}
+                    </small>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Admit Patient</button>
+                <button type="reset" class="btn-secondary">Clear Form</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Admissions Directory, Search & Filter Panel -->
+<section class="panel" aria-labelledby="admissions-list-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="admissions-list-heading" class="panel-title">All Admissions</h2>
+            <p class="panel-subtitle">
+                Joined across <code>admission</code> and <code>patient</code> — search by patient name or bed number
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('admissions') }}" class="panel-controls">
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                    id="adm-manage-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search patient or bed number..."
+                    value="{{ search_query }}"
+                    aria-label="Search admissions by patient name or bed number"
+                />
+            </div>
+
+            <select
+                id="adm-manage-status"
+                name="status"
+                class="filter-select"
+                aria-label="Filter admissions by status"
+            >
+                <option value="all" {{ 'selected' if status_filter == 'all' else '' }}>All Statuses</option>
+                <option value="Admitted" {{ 'selected' if status_filter == 'Admitted' else '' }}>Admitted</option>
+                <option value="Discharged" {{ 'selected' if status_filter == 'Discharged' else '' }}>Discharged</option>
+            </select>
+
+            <button type="submit" class="btn-primary btn-sm">Filter</button>
+            {% if search_query or status_filter != 'all' %}
+            <a href="{{ url_for('admissions') }}" class="btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div id="admissions-inline-error" class="alert-error inline-panel-alert" role="alert" hidden></div>
+
+    <div class="table-meta-bar">
+        <span id="adm-manage-visible-count" class="visible-count">
+            Showing {{ admissions_list | length }} of {{ admissions_list | length }} admissions
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Patient Name</th>
+                    <th scope="col">Ward</th>
+                    <th scope="col">Bed No.</th>
+                    <th scope="col">Admit Date</th>
+                    <th scope="col">Discharge Date</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Update Status &amp; Discharge</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if admissions_list %}
+                    {% for adm in admissions_list %}
+                    <tr
+                        class="adm-manage-row"
+                        data-search="{{ (adm.patient_name ~ ' ' ~ adm.bed_number) | lower }}"
+                        data-status="{{ adm.status }}"
+                    >
+                        <td class="cell-id">#{{ adm.admission_id }}</td>
+                        <td class="cell-primary">
+                            <a href="{{ url_for('patient_detail', patient_id=adm.patient_id) }}" class="table-link">
+                                {{ adm.patient_name }}
+                            </a>
+                        </td>
+                        <td>{{ adm.ward }}</td>
+                        <td class="cell-primary">{{ adm.bed_number }}</td>
+                        <td>{{ adm.formatted_admit_date }}</td>
+                        <td>{{ adm.formatted_discharge_date }}</td>
+                        <td>
+                            <span class="status-badge {{ 'badge-scheduled' if adm.status == 'Admitted' else 'badge-completed' }}">
+                                {{ adm.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <form
+                                method="POST"
+                                action="{{ url_for('update_admission', admission_id=adm.admission_id) }}"
+                                class="inline-status-form inline-admission-form"
+                                data-admit-date="{{ adm.admit_date_iso }}"
+                                novalidate
+                            >
+                                <input type="hidden" name="q" value="{{ search_query }}" />
+                                <input type="hidden" name="status_filter" value="{{ status_filter }}" />
+                                <select
+                                    name="status"
+                                    class="status-select-sm inline-adm-status"
+                                    aria-label="Update status for admission {{ adm.admission_id }}"
+                                >
+                                    <option value="Admitted" {{ 'selected' if adm.status == 'Admitted' else '' }}>Admitted</option>
+                                    <option value="Discharged" {{ 'selected' if adm.status == 'Discharged' else '' }}>Discharged</option>
+                                </select>
+                                <input
+                                    type="date"
+                                    name="discharge_date"
+                                    class="date-input-sm inline-discharge-date"
+                                    min="{{ adm.admit_date_iso }}"
+                                    value="{{ '' if adm.status == 'Admitted' else adm.discharge_date_iso }}"
+                                    aria-label="Discharge date for admission {{ adm.admission_id }}"
+                                    {{ 'disabled' if adm.status == 'Admitted' else 'required' }}
+                                />
+                                <button type="submit" class="action-btn action-edit">Update</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="no-adm-manage-results" hidden>
+                        <td colspan="8" class="empty-state">
+                            No admissions match your current search or status filter.
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="empty-state">
+                            {% if search_query or status_filter != 'all' %}
+                                No admissions found matching your filter criteria.
+                            {% else %}
+                                No admission records found in the database.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

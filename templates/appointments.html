@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Management System — Appointments{% endblock %}
+{% block page_title %}Appointments Management{% endblock %}
+{% block page_subtitle %}Book appointments, filter by status, and update visit progress{% endblock %}
+
+{% block content %}
+{% set values = form_data if form_data is not none else {} %}
+
+<!-- Book New Appointment Form Panel -->
+<section class="panel" aria-labelledby="appointment-form-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="appointment-form-heading" class="panel-title">Book New Appointment</h2>
+            <p class="panel-subtitle">
+                Schedule a visit in the <code>appointment</code> table (new appointments default to <strong>Scheduled</strong>)
+            </p>
+        </div>
+        <span class="status-badge badge-scheduled">Default: Scheduled</span>
+    </div>
+
+    <div class="panel-body">
+        {% if form_errors %}
+        <div class="alert-error form-alert" role="alert">
+            <strong>Please fix the following errors:</strong>
+            <ul class="error-list">
+                {% for err in form_errors %}
+                <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div id="appointment-form-client-error" class="alert-error form-alert" role="alert" hidden></div>
+
+        <form
+            id="appointment-form"
+            method="POST"
+            action="{{ url_for('add_appointment') }}"
+            class="patient-form"
+            novalidate
+        >
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="appt_patient_id">Patient <span class="required">*</span></label>
+                    {% set selected_patient = (values.get('patient_id', '') or '') | string %}
+                    <select id="appt_patient_id" name="patient_id" required>
+                        <option value="">Select Patient</option>
+                        {% for p in patients_dropdown %}
+                        <option
+                            value="{{ p.patient_id }}"
+                            {{ 'selected' if selected_patient == (p.patient_id | string) else '' }}
+                        >
+                            {{ p.patient_name }} ({{ p.phone }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="appt_doctor_id">Doctor <span class="required">*</span></label>
+                    {% set selected_doctor = (values.get('doctor_id', '') or '') | string %}
+                    <select id="appt_doctor_id" name="doctor_id" required>
+                        <option value="">Select Doctor</option>
+                        {% for d in doctors_dropdown %}
+                        <option
+                            value="{{ d.doctor_id }}"
+                            {{ 'selected' if selected_doctor == (d.doctor_id | string) else '' }}
+                        >
+                            {{ d.doctor_name }} — {{ d.specialty }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="appointment_date">Appointment Date &amp; Time <span class="required">*</span></label>
+                    <input
+                        id="appointment_date"
+                        name="appointment_date"
+                        type="datetime-local"
+                        required
+                        value="{{ values.get('appointment_date', '') }}"
+                    />
+                </div>
+
+                <div class="form-group form-group-wide">
+                    <label for="reason">Reason for Visit <span class="required">*</span></label>
+                    <input
+                        id="reason"
+                        name="reason"
+                        type="text"
+                        maxlength="255"
+                        required
+                        placeholder="e.g., Routine cardiac checkup"
+                        value="{{ values.get('reason', '') }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="appt_status">Status</label>
+                    {% set selected_status = values.get('status', 'Scheduled') or 'Scheduled' %}
+                    <select id="appt_status" name="status">
+                        <option value="Scheduled" {{ 'selected' if selected_status == 'Scheduled' else '' }}>Scheduled</option>
+                        <option value="Completed" {{ 'selected' if selected_status == 'Completed' else '' }}>Completed</option>
+                        <option value="Cancelled" {{ 'selected' if selected_status == 'Cancelled' else '' }}>Cancelled</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Book Appointment</button>
+                <button type="reset" class="btn-secondary">Clear Form</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Appointments Directory, Search & Status Filter Panel -->
+<section class="panel" aria-labelledby="appointments-manage-heading">
+    <div class="panel-header">
+        <div>
+            <h2 id="appointments-manage-heading" class="panel-title">All Appointments</h2>
+            <p class="panel-subtitle">
+                Joined across <code>appointment</code>, <code>patient</code>, and <code>doctor</code> — search &amp; update status
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('appointments') }}" class="panel-controls">
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                    id="appt-manage-search"
+                    name="q"
+                    type="search"
+                    placeholder="Search patient or doctor..."
+                    value="{{ search_query }}"
+                    aria-label="Search appointments by patient or doctor name"
+                />
+            </div>
+
+            <select
+                id="appt-manage-status"
+                name="status"
+                class="filter-select"
+                aria-label="Filter appointments by status"
+            >
+                <option value="all" {{ 'selected' if status_filter == 'all' else '' }}>All Statuses</option>
+                <option value="Scheduled" {{ 'selected' if status_filter == 'Scheduled' else '' }}>Scheduled</option>
+                <option value="Completed" {{ 'selected' if status_filter == 'Completed' else '' }}>Completed</option>
+                <option value="Cancelled" {{ 'selected' if status_filter == 'Cancelled' else '' }}>Cancelled</option>
+            </select>
+
+            <button type="submit" class="btn-primary btn-sm">Filter</button>
+            {% if search_query or status_filter != 'all' %}
+            <a href="{{ url_for('appointments') }}" class="btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="table-meta-bar">
+        <span id="appt-manage-visible-count" class="visible-count">
+            Showing {{ appointments_list | length }} of {{ appointments_list | length }} appointments
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Patient Name</th>
+                    <th scope="col">Doctor Name</th>
+                    <th scope="col">Date &amp; Time</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Update Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if appointments_list %}
+                    {% for a in appointments_list %}
+                    <tr
+                        class="appt-manage-row"
+                        data-search="{{ (a.patient_name ~ ' ' ~ a.doctor_name) | lower }}"
+                        data-status="{{ a.status }}"
+                    >
+                        <td class="cell-id">#{{ a.appointment_id }}</td>
+                        <td class="cell-primary">
+                            <a href="{{ url_for('patient_detail', patient_id=a.patient_id) }}" class="table-link">
+                                {{ a.patient_name }}
+                            </a>
+                        </td>
+                        <td>
+                            <div class="doctor-cell">
+                                <span class="cell-primary">{{ a.doctor_name }}</span>
+                                {% if a.specialty %}
+                                <span class="cell-secondary">{{ a.specialty }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>{{ a.formatted_date }}</td>
+                        <td class="cell-reason">{{ a.reason or 'General Consultation' }}</td>
+                        <td>
+                            <span class="status-badge badge-{{ (a.status or 'scheduled') | lower }}">
+                                {{ a.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <form
+                                method="POST"
+                                action="{{ url_for('update_appointment_status', appointment_id=a.appointment_id) }}"
+                                class="inline-status-form"
+                            >
+                                <input type="hidden" name="q" value="{{ search_query }}" />
+                                <input type="hidden" name="status_filter" value="{{ status_filter }}" />
+                                <select
+                                    name="status"
+                                    class="status-select-sm"
+                                    aria-label="Update status for appointment {{ a.appointment_id }}"
+                                >
+                                    <option value="Scheduled" {{ 'selected' if a.status == 'Scheduled' else '' }}>Scheduled</option>
+                                    <option value="Completed" {{ 'selected' if a.status == 'Completed' else '' }}>Completed</option>
+                                    <option value="Cancelled" {{ 'selected' if a.status == 'Cancelled' else '' }}>Cancelled</option>
+                                </select>
+                                <button type="submit" class="action-btn action-edit">Update</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="no-appt-manage-results" hidden>
+                        <td colspan="7" class="empty-state">
+                            No appointments match your current search or status filter.
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="empty-state">
+                            {% if search_query or status_filter != 'all' %}
+                                No appointments found matching your filter criteria.
+                            {% else %}
+                                No appointment records found in the database.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

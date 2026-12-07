@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Hospital Management System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-overlay" class="sidebar-overlay" aria-hidden="true"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+            <div class="sidebar-header">
+                <a href="{{ url_for('home') }}" class="brand-logo">
+                    <span class="logo-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
+                            <path d="M12 8v8" />
+                            <path d="M8 12h8" />
+                        </svg>
+                    </span>
+                    <span class="brand-text">
+                        <strong>CarePlus HMS</strong>
+                        <small>Hospital Management</small>
+                    </span>
+                </a>
+                <button id="sidebar-close" class="icon-btn mobile-only" type="button" aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <p class="nav-section-label">Overview</p>
+                <a href="{{ url_for('home') }}" class="nav-link {{ 'active' if request.endpoint == 'home' else '' }}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="{{ url_for('home') }}#recent-appointments" class="nav-link" data-scroll-target="recent-appointments">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                        <path d="M16 2v4M8 2v4M3 10h18" />
+                    </svg>
+                    <span>Recent Appointments</span>
+                </a>
+
+                <p class="nav-section-label">Hospital Modules</p>
+                <a
+                    href="{{ url_for('patients') }}"
+                    class="nav-link {{ 'active' if request.endpoint in ('patients', 'patient_detail', 'add_patient', 'edit_patient') else '' }}"
+                >
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    <span>Patients</span>
+                </a>
+                <a
+                    href="{{ url_for('doctors') }}"
+                    class="nav-link {{ 'active' if request.endpoint in ('doctors', 'add_doctor', 'edit_doctor') else '' }}"
+                >
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4z" />
+                        <path d="M6 20v-1a6 6 0 0 1 12 0v1" />
+                        <path d="M12 14v4M10 16h4" />
+                    </svg>
+                    <span>Doctors</span>
+                </a>
+                <a
+                    href="{{ url_for('appointments') }}"
+                    class="nav-link {{ 'active' if request.endpoint in ('appointments', 'add_appointment', 'update_appointment_status') else '' }}"
+                >
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                    </svg>
+                    <span>Appointments</span>
+                </a>
+                <a
+                    href="{{ url_for('admissions') }}"
+                    class="nav-link {{ 'active' if request.endpoint in ('admissions', 'add_admission', 'update_admission') else '' }}"
+                >
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 7v11M3 14h18v4M21 18v-5a2 2 0 0 0-2-2H9v3" />
+                        <circle cx="6.5" cy="10.5" r="1.5" />
+                    </svg>
+                    <span>Admissions</span>
+                </a>
+                <a
+                    href="{{ url_for('departments') }}"
+                    class="nav-link {{ 'active' if request.endpoint in ('departments', 'add_department', 'edit_department') else '' }}"
+                >
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 21h18M5 21V7l7-4 7 4v14" />
+                        <path d="M9 21v-6h6v6" />
+                    </svg>
+                    <span>Departments</span>
+                </a>
+                <a
+                    href="{{ url_for('billing') }}"
+                    class="nav-link {{ 'active' if request.endpoint in ('billing', 'add_bill', 'edit_bill', 'record_payment') else '' }}"
+                >
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="5" width="20" height="14" rx="2" />
+                        <path d="M2 10h20" />
+                    </svg>
+                    <span>Billing</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="db-badge {{ 'is-online' if db_connected else 'is-offline' }}">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <div>
+                        <strong>{{ 'MySQL Connected' if db_connected else 'MySQL Offline' }}</strong>
+                        <small>hospital_management</small>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="main-wrapper">
+            <!-- Top Navigation Bar -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="menu-toggle" class="icon-btn mobile-only" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <path d="M3 6h18M3 12h18M3 18h18" />
+                        </svg>
+                    </button>
+                    <div>
+                        <h1 class="page-title">{% block page_title %}Hospital Management System{% endblock %}</h1>
+                        <p class="page-subtitle">{% block page_subtitle %}CarePlus HMS{% endblock %}</p>
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <div class="date-chip" title="Current Date">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <path d="M16 2v4M8 2v4M3 10h18" />
+                        </svg>
+                        <span id="current-date">—</span>
+                    </div>
+                    <div class="user-profile">
+                        <span class="avatar" aria-hidden="true">AD</span>
+                        <div class="user-info">
+                            <strong>Administrator</strong>
+                            <small>DBMS Project</small>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="content">
+                <!-- Interactive Toast Banner for Upcoming Modules -->
+                <div id="module-notice" class="notice-banner" role="status" aria-live="polite" hidden>
+                    <span id="module-notice-text"></span>
+                    <button id="module-notice-close" type="button" class="notice-close" aria-label="Dismiss message">&times;</button>
+                </div>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                        <div class="flash-alert flash-{{ category }}" role="status">
+                            <span>{{ message }}</span>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% if db_error %}
+                <div class="alert-error" role="alert">
+                    <strong>Database Connection Issue:</strong> {{ db_error }}
+                </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+</body>
+</html>
