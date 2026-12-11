@@ -10,10 +10,10 @@ import mysql.connector
 from mysql.connector import Error
 
 DB_CONFIG = {
-    "host": os.environ.get("MYSQL_HOST", "localhost"),
-    "user": os.environ.get("MYSQL_USER", "root"),
-    "database": os.environ.get("MYSQL_DATABASE", "hospital_management"),
-    "port": int(os.environ.get("MYSQL_PORT", "3306")),
+    "host": "localhost",
+    "user": "root",
+    "database": "hospital_management",
+    "port": 3306,
 }
 
 
